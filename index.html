@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画像メタ情報削除ツール</title>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NLD8XYL5YC"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-NLD8XYL5YC');
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:16px;display:flex;justify-content:center;align-items:center;}
+.container{background:white;border-radius:18px;box-shadow:0 15px 40px rgba(0,0,0,0.25);max-width:700px;width:100%;padding:24px;}
+h1{font-size:22px;margin-bottom:6px;color:#333;}
+.subtitle{font-size:13px;color:#666;margin-bottom:20px;}
+.ad-box{margin:20px 0;padding:12px;text-align:center;background:#fafafa;border-radius:8px;font-size:12px;color:#999;}
+.upload-area{border:2px dashed #667eea;border-radius:12px;padding:40px 12px;text-align:center;background:#f8f9ff;cursor:pointer;margin-bottom:20px;}
+.upload-text{font-size:16px;color:#667eea;font-weight:600;}
+.upload-hint{font-size:12px;color:#999;}
+#fileInput{display:none;}
+.preview-section{display:none;}
+.preview-image{width:100%;border-radius:10px;margin-bottom:15px;}
+.info-section{background:#f5f6fa;padding:12px;border-radius:10px;margin-bottom:15px;}
+.info-title{font-weight:600;margin-bottom:10px;}
+.info-item{font-size:12px;background:white;padding:8px;border-radius:6px;margin-bottom:6px;}
+.info-label{color:#667eea;font-weight:600;}
+.no-exif{text-align:center;color:#999;font-size:12px;}
+.button-group{display:flex;flex-direction:column;gap:10px;margin-bottom:15px;}
+button{padding:14px;border:none;border-radius:10px;font-size:15px;font-weight:600;}
+.btn-download{background:#667eea;color:white;}
+.btn-reset{background:#ddd;color:#555;}
+.support-box{text-align:center;margin-top:10px;}
+.support-btn{display:inline-block;padding:12px 18px;border-radius:999px;background:linear-gradient(135deg,#ff7a18,#ffb347);color:white;text-decoration:none;font-weight:600;margin-top:10px;}
+.support-text{font-size:12px;color:#666;margin-top:8px;}
+.privacy{margin-top:20px;font-size:11px;color:#777;text-align:center;background:#f9f9f9;padding:10px;border-radius:8px;}
+.status{text-align:center;font-size:12px;margin-bottom:10px;}
+.success{color:#155724;}
+.info{color:#0c5460;}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>📸 画像メタ情報削除ツール</h1>
+<p class="subtitle">EXIFなどを削除して安全に共有</p>
+
+<div class="ad-box">
+<!-- admax -->
+<script src="https://adm.shinobi.jp/s/d7f127771cd25a75794823d05a77bd4b"></script>
+<!-- admax -->
+</div>
+
+<div class="upload-area" id="uploadArea">
+<div class="upload-text">タップして画像選択</div>
+<div class="upload-hint">またはドラッグ</div>
+<input type="file" id="fileInput" accept="image/*">
+</div>
+
+<div class="preview-section" id="previewSection">
+<img id="previewImage" class="preview-image">
+
+<div class="info-section">
+<div class="info-title">検出されたメタ情報</div>
+<div id="exifData"></div>
+</div>
+
+<div id="statusMessage"></div>
+
+<div class="button-group">
+<button class="btn-download" id="downloadBtn">メタ情報削除して保存</button>
+<button class="btn-reset" id="resetBtn">別の画像</button>
+</div>
+
+<div class="support-box">
+<a href="https://ofuse.me/4af7da02" class="support-btn">開発者を応援（OFUSE）</a>
+<div class="support-text">
+無料で使い続けたい方へ：広告表示や支援にご協力いただけると、次なる便利ツール開発（PCメモリ増設）の励みになります！
+</div>
+</div>
+</div>
+
+<div class="ad-box">
+<!-- admax -->
+<script src="https://adm.shinobi.jp/s/d7f127771cd25a75794823d05a77bd4b"></script>
+<!-- admax -->
+</div>
+
+<div class="privacy">
+画像はサーバーに送信されず、あなたのブラウザ内だけで処理されるため安全です
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+<script>
+
+let currentFile=null;
+let originalFileName='';
+
+const uploadArea=document.getElementById('uploadArea');
+const fileInput=document.getElementById('fileInput');
+const previewSection=document.getElementById('previewSection');
+const previewImage=document.getElementById('previewImage');
+const exifData=document.getElementById('exifData');
+const downloadBtn=document.getElementById('downloadBtn');
+const resetBtn=document.getElementById('resetBtn');
+const statusMessage=document.getElementById('statusMessage');
+
+uploadArea.addEventListener('click',()=>fileInput.click());
+
+fileInput.addEventListener('change',e=>{
+if(e.target.files.length>0){
+handleFile(e.target.files[0]);
+}
+});
+
+uploadArea.addEventListener('drop',e=>{
+e.preventDefault();
+if(e.dataTransfer.files.length>0){
+handleFile(e.dataTransfer.files[0]);
+}
+});
+uploadArea.addEventListener('dragover',e=>e.preventDefault());
+
+function handleFile(file){
+if(!file.type.startsWith('image/')){
+alert('画像のみ');
+return;
+}
+currentFile=file;
+originalFileName=file.name;
+
+const reader=new FileReader();
+reader.onload=e=>{
+previewImage.src=e.target.result;
+uploadArea.style.display='none';
+previewSection.style.display='block';
+extractExifData(e.target.result);
+};
+reader.readAsDataURL(file);
+}
+
+function extractExifData(data){
+const img=new Image();
+img.onload=function(){
+EXIF.getData(img,function(){
+const tags=EXIF.getAllTags(this);
+displayExifData(tags);
+});
+};
+img.src=data;
+}
+
+/* ===== 修正②：表示最適化 ===== */
+function formatValue(value){
+if(value === null || value === undefined) return '';
+
+if(typeof value === 'object'){
+    // 配列（GPSなど）
+    if(Array.isArray(value)){
+        try{
+            return value.map(v=>typeof v==='object'? v.numerator+'/'+v.denominator : v).join(', ');
+        }catch{
+            return '[詳細データ]';
+        }
+    }
+    // 分数形式（GPS）
+    if('numerator' in value && 'denominator' in value){
+        return (value.numerator / value.denominator).toFixed(6);
+    }
+    return '[詳細データ]';
+}
+
+return value;
+}
+
+function displayExifData(tags){
+if(Object.keys(tags).length===0){
+exifData.innerHTML='<div class="no-exif">メタ情報なし</div>';
+showStatus('安全な画像です','info');
+return;
+}
+
+let html='';
+for(let key in tags){
+html+=`<div class="info-item">
+<span class="info-label">${key}:</span>
+${formatValue(tags[key])}
+</div>`;
+}
+exifData.innerHTML=html;
+showStatus('メタ情報あり → 削除推奨','info');
+}
+
+/* ダウンロード */
+downloadBtn.addEventListener('click',()=>{
+const reader=new FileReader();
+reader.onload=e=>{
+const img=new Image();
+img.onload=()=>{
+const canvas=document.createElement('canvas');
+canvas.width=img.width;
+canvas.height=img.height;
+canvas.getContext('2d').drawImage(img,0,0);
+
+canvas.toBlob(blob=>{
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='safe_'+originalFileName;
+a.click();
+URL.revokeObjectURL(url);
+showStatus('保存完了','success');
+});
+};
+img.src=e.target.result;
+};
+reader.readAsDataURL(currentFile);
+});
+
+/* ===== 修正①：リロード廃止 ===== */
+resetBtn.addEventListener('click',()=>{
+currentFile=null;
+originalFileName='';
+fileInput.value='';
+previewImage.src='';
+exifData.innerHTML='';
+statusMessage.innerHTML='';
+previewSection.style.display='none';
+uploadArea.style.display='block';
+});
+
+function showStatus(msg,type){
+statusMessage.innerHTML=`<div class="status ${type}">${msg}</div>`;
+}
+
+</script>
+</body>
+</html>
